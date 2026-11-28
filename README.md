@@ -1,4 +1,8 @@
-# python-json-parser
+<p align="center"><img src="docs/assets/banner.png" alt="python-json-parser: A lightweight JSON parser written from scratch in Python" width="880"></p>
+<p align="center"><strong>A lightweight JSON parser written from scratch in Python</strong></p>
+<p align="center"><a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/python-json-parser" alt="License"></a> <a href="https://github.com/conao3/python-json-parser/stargazers"><img src="https://img.shields.io/github/stars/conao3/python-json-parser?style=flat" alt="GitHub stars"></a></p>
+<p align="center"><a href="#installation">Installation</a> | <a href="#usage">Usage</a> | <a href="#license">License</a></p>
+<h1>python-json-parser</h1>
 
 A lightweight JSON parser implemented from scratch in Python. This project provides a clean lexer/parser architecture for parsing JSON documents into structured Python objects.
 
