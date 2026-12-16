@@ -1,9 +1,7 @@
-import enum
-
 import pydantic
 
+# Errors
 
-## Errors
 
 class JsonParserError(Exception):
     pass
@@ -17,7 +15,8 @@ class ParserError(JsonParserError):
     pass
 
 
-## Tokens
+# Tokens
+
 
 class Token(pydantic.BaseModel):
     pass
@@ -77,16 +76,17 @@ class TokenWhiteSpace(Token):
 
 # Values
 
+
 class Value(pydantic.BaseModel):
     pass
 
 
 class ValueObject(Value):
-    value: dict[str, Value]
+    value: dict[str, pydantic.SerializeAsAny[Value]]
 
 
 class ValueArray(Value):
-    value: list[Value]
+    value: list[pydantic.SerializeAsAny[Value]]
 
 
 class ValueString(Value):

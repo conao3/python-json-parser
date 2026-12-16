@@ -1,111 +1,100 @@
-from typing import Optional
-import typing
+from collections.abc import Iterable
+from typing import TypeVar
+
 import more_itertools
+
 from . import types
+
+T = TypeVar("T", bound=types.Token)
 
 
 class Parser:
-    def __init__(self, tokens):
+    def __init__(self, tokens: Iterable[types.Token]):
         self.tokens = more_itertools.peekable(tokens)
 
     def consume(self) -> types.Token:
-        return next(self.tokens)
+        token = next(self.tokens, None)
+        if token is None:
+            raise types.ParserError("Unexpected end of input")
+        return token
 
-    T = typing.TypeVar('T', bound=types.Token)
     def expect(self, token: type[T]) -> T:
-        t = self.consume()
-        if not isinstance(t, token):
-            raise types.ParserError(f'Expected {token}, got {t}')
+        actual = next(self.tokens, None)
+        if actual is None:
+            raise types.ParserError(f"Expected {token.__name__}, got end of input")
+        if not isinstance(actual, token):
+            raise types.ParserError(
+                f"Expected {token.__name__}, got {type(actual).__name__}"
+            )
+        return actual
 
-        return t
+    def _take_if(self, token: type[types.Token]) -> bool:
+        if not isinstance(self.tokens.peek(None), token):
+            return False
+        self.consume()
+        return True
 
-    def parse_object(self) -> types.Value:
-        self.consume()  # consume start {
-        d: dict[str, types.Value] = {}
+    def _require_value(self) -> types.Value:
+        value = self.parse()
+        if value is None:
+            raise types.ParserError("Expected a JSON value, got end of input")
+        return value
 
-        if self.tokens.peek(None) is types.const.TokenRightBrace:
-            return types.ValueObject(value=d)
+    def parse_object(self) -> types.ValueObject:
+        self.expect(types.TokenLeftBrace)
+        members: dict[str, types.Value] = {}
+        if not self._take_if(types.TokenRightBrace):
+            while True:
+                key = self.expect(types.TokenString)
+                self.expect(types.TokenColon)
+                members[key.value] = self._require_value()
+                if self._take_if(types.TokenRightBrace):
+                    break
+                self.expect(types.TokenComma)
+        return types.ValueObject(value=members)
 
-        while True:
-            key = self.expect(types.TokenString)
-            _ = self.expect(types.TokenColon)
-            val = self.parse()
+    def parse_array(self) -> types.ValueArray:
+        self.expect(types.TokenLeftBracket)
+        values: list[types.Value] = []
+        if not self._take_if(types.TokenRightBracket):
+            while True:
+                values.append(self._require_value())
+                if self._take_if(types.TokenRightBracket):
+                    break
+                self.expect(types.TokenComma)
+        return types.ValueArray(value=values)
 
-            if not val:
-                raise types.ParserError(f'Expected value, got no value')
-
-            d[key.value] = val
-
-            if self.tokens.peek(None) is types.const.TokenRightBrace:
-                break
-
-            _ = self.expect(types.TokenComma)
-
-        self.consume()  # consume end }
-
-        return types.ValueObject(value=d)
-
-    def parse_array(self) -> types.Value:
-        self.consume()  # consume start [
-        l: list[types.Value] = []
-
-        if self.tokens.peek(None) is types.const.TokenRightBracket:
-            return types.ValueArray(value=l)
-
-        while True:
-            val = self.parse()
-
-            if not val:
-                raise types.ParserError(f'Expected value, got no value')
-
-            l.append(val)
-
-            if self.tokens.peek(None) is types.const.TokenRightBracket:
-                break
-
-            _ = self.expect(types.TokenComma)
-
-        self.consume()  # consume end ]
-
-        return types.ValueArray(value=l)
-
-    def parse(self) -> Optional[types.Value]:
-        peek: Optional[types.Token] = self.tokens.peek(None)
-
-        if peek is types.const.TokenTrue:
-            self.consume()
-            return types.const.ValueTrue
-
-        if peek is types.const.TokenFalse:
-            self.consume()
-            return types.const.ValueFalse
-
-        if peek is types.const.TokenNull:
-            self.consume()
-            return types.const.ValueNull
-
-        if isinstance(peek, types.TokenString):
-            self.consume()
-            return types.ValueString(value=peek.value)
-
-        if isinstance(peek, types.TokenInteger):
-            self.consume()
-            return types.ValueInteger(value=peek.value)
-
-        if isinstance(peek, types.TokenFloat):
-            self.consume()
-            return types.ValueFloat(value=peek.value)
-
-        if peek is types.const.TokenLeftBrace:
+    def parse(self) -> types.Value | None:
+        """Parse one value, leaving later tokens available to the caller."""
+        token = self.tokens.peek(None)
+        if token is None:
+            return None
+        if isinstance(token, types.TokenLeftBrace):
             return self.parse_object()
-
-        if peek is types.const.TokenRightBrace:
-            raise types.ParserError(f'Unexpected token: {peek}')
-
-        if peek is types.const.TokenLeftBracket:
+        if isinstance(token, types.TokenLeftBracket):
             return self.parse_array()
 
-        if peek is types.const.TokenRightBracket:
-            raise types.ParserError(f'Unexpected token: {peek}')
+        self.consume()
+        if isinstance(token, types.TokenTrue):
+            return types.const.ValueTrue
+        if isinstance(token, types.TokenFalse):
+            return types.const.ValueFalse
+        if isinstance(token, types.TokenNull):
+            return types.const.ValueNull
+        if isinstance(token, types.TokenString):
+            return types.ValueString(value=token.value)
+        if isinstance(token, types.TokenInteger):
+            return types.ValueInteger(value=token.value)
+        if isinstance(token, types.TokenFloat):
+            return types.ValueFloat(value=token.value)
+        raise types.ParserError(f"Expected a JSON value, got {type(token).__name__}")
 
-        return None
+    def parse_document(self) -> types.Value | None:
+        """Parse one complete document, returning None only for empty input."""
+        value = self.parse()
+        token = self.tokens.peek(None)
+        if token is not None:
+            raise types.ParserError(
+                f"Unexpected token after JSON value: {type(token).__name__}"
+            )
+        return value

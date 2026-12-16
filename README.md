@@ -9,10 +9,10 @@ A lightweight JSON parser implemented from scratch in Python. This project provi
 ## Features
 
 - Hand-written lexer and recursive descent parser
-- Full JSON specification support (objects, arrays, strings, numbers, booleans, null)
+- Complete-document parsing of objects, arrays, strings, numbers, booleans, and null
 - Type-safe AST representation using Pydantic models
-- Interactive REPL for testing and exploration
-- Clean separation between tokenization and parsing phases
+- Interactive REPL and non-interactive file or stdin validation
+- Native Python values through a lightweight library API
 
 ## Requirements
 
@@ -46,14 +46,53 @@ user> [1, 2, 3, true, null]
 value=[ValueInteger(value=1), ValueInteger(value=2), ValueInteger(value=3), ValueTrue(), ValueNull()]
 ```
 
+The REPL accepts one document per line. Invalid lines report an error without
+ending the session. Press Ctrl-D (EOF) to exit.
+
+### Validate a Document
+
+Pass a UTF-8 file, or use `-` to read standard input:
+
+```bash
+poetry run json-parser document.json
+printf '%s\n' '{"valid": true}' | poetry run json-parser -
+```
+
+The command produces no output on success (exit status 0). Invalid JSON,
+empty input, and unreadable files report a diagnostic on standard error
+(exit status 1). `python -m json_parser` accepts the same arguments.
+
 ### As a Library
+
+Use `loads()` if you want ordinary Python dictionaries, lists, and scalars:
+
+```python
+from json_parser import loads
+
+result = loads('{"items": [1, true, null]}')
+assert result == {"items": [1, True, None]}
+```
+
+The existing `rep.read()` API returns the typed Pydantic AST:
 
 ```python
 from json_parser import rep
+from json_parser.types import ValueObject
 
-result = rep.read('{"key": "value"}')
-print(result)
+tree = rep.read('{"key": "value"}')
+assert isinstance(tree, ValueObject)
+assert tree.model_dump() == {"value": {"key": {"value": "value"}}}
 ```
+
+Both APIs require exactly one JSON value, which can be a scalar. Invalid
+documents raise `JsonParserError` (a `LexerError` or `ParserError`) from
+`json_parser.types`. For backward compatibility, `rep.read()` returns
+`None` for blank input; `loads()` rejects blank input and returns `None`
+for JSON `null` only.
+
+If an object repeats a key, the last value wins. Numbers use Python's
+`int` and `float` types, so floating-point precision and Python's numeric
+conversion limits apply.
 
 ## Project Structure
 
@@ -71,6 +110,18 @@ src/json_parser/
 1. **Lexer**: The input string is tokenized into a stream of tokens (braces, brackets, strings, numbers, keywords)
 2. **Parser**: Tokens are consumed by a recursive descent parser that builds a typed AST
 3. **Output**: The AST uses Pydantic models for type safety and easy serialization
+
+## Development
+
+Run the test suite and type checker after installing development dependencies:
+
+```bash
+poetry run python -m unittest discover -s tests
+poetry run mypy src
+```
+
+The tests use local fixtures and the Python standard library; they do not
+require network access.
 
 ## License
 

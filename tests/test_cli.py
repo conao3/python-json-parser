@@ -1,0 +1,66 @@
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+
+def run_cli(*args: str, input_data: bytes = b"") -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(
+        [sys.executable, "-m", "json_parser", *args],
+        input=input_data,
+        capture_output=True,
+        timeout=10,
+        check=False,
+    )
+
+
+class CliTests(unittest.TestCase):
+    def test_help(self):
+        result = run_cli("--help")
+        self.assertEqual(result.returncode, 0)
+        self.assertIn(b"FILE", result.stdout)
+
+    def test_validate_multiline_utf8_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp, "sample.json")
+            path.write_text('{\n  "地名": ["東京", {}, []]\n}\n', encoding="utf-8")
+            result = run_cli(str(path))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, b"")
+        self.assertEqual(result.stderr, b"")
+
+    def test_stdin_validation_accepts_any_top_level_value(self):
+        for document in (b"null", b"true", b"-12.5", b'"text"'):
+            with self.subTest(document=document):
+                result = run_cli("-", input_data=document)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, b"")
+                self.assertEqual(result.stderr, b"")
+
+    def test_validation_rejects_invalid_or_empty_stdin(self):
+        for document in (b"[] false", b'{"name":', b" \r\n", b'"\xff"'):
+            with self.subTest(document=document):
+                result = run_cli("-", input_data=document)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, b"")
+                self.assertIn(b"json-parser:", result.stderr)
+                self.assertNotIn(b"Traceback", result.stderr)
+
+    def test_validate_missing_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            result = run_cli(str(Path(temp, "missing.json")))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(b"missing.json", result.stderr)
+        self.assertNotIn(b"Traceback", result.stderr)
+
+    def test_repl_continues_after_bad_input_and_exits_on_eof(self):
+        result = run_cli(input_data=b'\n{"x":]\n{"name":"Alice"}\n[1, false, null]\n')
+        self.assertEqual(result.returncode, 0)
+        self.assertIn(b"user> ", result.stdout)
+        self.assertIn(b"ValueString(value='Alice')", result.stdout)
+        self.assertIn(
+            b"ValueInteger(value=1), ValueFalse(), ValueNull()", result.stdout
+        )
+        self.assertEqual(result.stderr.count(b"json-parser:"), 1)
+        self.assertNotIn(b"Traceback", result.stderr)
