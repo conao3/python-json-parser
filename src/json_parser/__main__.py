@@ -1,4 +1,5 @@
 import argparse
+import io
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -7,6 +8,10 @@ from . import rep, types
 
 
 def _repl() -> int:
+    # A strict decoding error discards buffered lines, so detect bad bytes per line.
+    if isinstance(sys.stdin, io.TextIOWrapper):
+        sys.stdin.reconfigure(errors="surrogateescape")
+
     while True:
         try:
             line = input("user> ")
@@ -18,8 +23,9 @@ def _repl() -> int:
             return 130
 
         try:
+            line.encode("utf-8")
             result = rep.rep(line)
-        except types.JsonParserError as exc:
+        except (UnicodeError, types.JsonParserError) as exc:
             print(f"json-parser: {exc}", file=sys.stderr)
             continue
         if result is not None:

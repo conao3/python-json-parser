@@ -151,6 +151,21 @@ class JsonParserTests(unittest.TestCase):
             ):
                 rep.read(source)
 
+    def test_nesting_beyond_the_recursion_limit_is_a_parser_error(self):
+        for opening, scalar, closing in (("[", "", "]"), ('{"a":', "1", "}")):
+            for function in (loads, rep.read, rep.rep):
+                for depth in (*range(50, 400, 25), 10_000):
+                    source = opening * depth + scalar + closing * depth
+                    with self.subTest(
+                        opening=opening, function=function.__name__, depth=depth
+                    ):
+                        try:
+                            function(source)
+                        except types.ParserError as exc:
+                            self.assertIn("nested too deeply", str(exc))
+                        else:
+                            self.assertLess(depth, 10_000)
+
     def test_legacy_read_preserves_blank_input_and_json_null(self):
         self.assertIsNone(rep.read(""))
         self.assertIsNone(rep.read(" \t\n\r"))

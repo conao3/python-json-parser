@@ -45,9 +45,12 @@ def eval(arg: types.Value | None) -> types.Value | None:
 
 
 def print(arg: types.Value | None) -> str | None:
-    if arg is not None:
+    if arg is None:
+        return None
+    try:
         return str(arg)
-    return None
+    except RecursionError as exc:
+        raise types.ParserError("JSON document is nested too deeply") from exc
 
 
 def rep(arg: str) -> str | None:

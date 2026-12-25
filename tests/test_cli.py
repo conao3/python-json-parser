@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 import tempfile
@@ -5,13 +6,16 @@ import unittest
 from pathlib import Path
 
 
-def run_cli(*args: str, input_data: bytes = b"") -> subprocess.CompletedProcess[bytes]:
+def run_cli(
+    *args: str, input_data: bytes = b"", env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[bytes]:
     return subprocess.run(
         [sys.executable, "-m", "json_parser", *args],
         input=input_data,
         capture_output=True,
         timeout=10,
         check=False,
+        env={**os.environ, **(env or {})},
     )
 
 
@@ -64,3 +68,25 @@ class CliTests(unittest.TestCase):
         )
         self.assertEqual(result.stderr.count(b"json-parser:"), 1)
         self.assertNotIn(b"Traceback", result.stderr)
+
+    def test_repl_continues_after_deeply_nested_lines(self):
+        for depth in (250, 100_000):
+            with self.subTest(depth=depth):
+                document = b"[" * depth + b"]" * depth
+                result = run_cli(input_data=document + b"\n1\n")
+                self.assertEqual(result.returncode, 0, result.stderr[-500:])
+                self.assertIn(b"value=1", result.stdout)
+                self.assertNotIn(b"Traceback", result.stderr)
+
+    def test_repl_continues_after_invalid_utf8(self):
+        for encoding in ("utf-8:strict", "utf-8:surrogateescape"):
+            with self.subTest(encoding=encoding):
+                result = run_cli(
+                    input_data=b'"\xff"\n1\n"\xe6\xb5\xb7"\n',
+                    env={"PYTHONIOENCODING": encoding},
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(b"value=1", result.stdout)
+                self.assertIn("value='海'".encode(), result.stdout)
+                self.assertEqual(result.stderr.count(b"json-parser:"), 1)
+                self.assertNotIn(b"Traceback", result.stderr)
