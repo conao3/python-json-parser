@@ -1,0 +1,71 @@
+{
+  "stage1_commit": "aa2a905ce32b0134c54ff024948e65ed89c56c65",
+  "summary": {
+    "survived": 1,
+    "disproved": 2,
+    "vetoed": 3
+  },
+  "findings": [
+    {
+      "id": 1,
+      "verdict": "survived",
+      "title": "REPL output encoding",
+      "evidence": "__main__.py:25-32 catches errors from parsing, then prints outside the handler. With PYTHONIOENCODING=ascii:strict, the ASCII input shown below decodes to a printable non-ASCII character. The process printed only the prompt and exited 1 with UnicodeEncodeError at line 32. With utf-8:strict it printed both results including value=1 and exited 0. tests/test_cli.py covers invalid input bytes under UTF-8, leaving this output failure uncovered. Handle unencodable output locally and test escaped display, the next result and clean EOF. Preserve normal UTF-8 output."
+    },
+    {
+      "id": 2,
+      "verdict": "vetoed",
+      "title": "Identity evaluation",
+      "evidence": "rep.py:43-44,56-57 implements the README's Read-Eval-Print stages. Wrapping rep.eval with a spy recorded one call from rep.rep('1'). Removal breaks direct imports and bypassing it changes observable dispatch. No measured benefit."
+    },
+    {
+      "id": 3,
+      "verdict": "vetoed",
+      "title": "Lexer.consume",
+      "evidence": "lexer.py:42-43 exposes a method used by parse_string and next_token. An override counting calls saw four on an iterator over a space followed by [\"\"] (space, brackets and opening quote). Inlining bypasses overrides. Parser.consume also translates EOF, so it is not interchangeable."
+    },
+    {
+      "id": 4,
+      "verdict": "vetoed",
+      "title": "subr.trap",
+      "evidence": "Only the definition occurs in source and tests, but subr.py:9-14 documents a public callable. Direct import produced (3, None) on success and (None, ZeroDivisionError(...)) on division by zero. Internal silence cannot establish downstream disuse."
+    },
+    {
+      "id": 5,
+      "verdict": "disproved",
+      "title": "Blank document checks",
+      "evidence": "rep.py:37-39 must reject blank input before conversion because JSON null also maps to Python None. __main__.py:54-55 validates the AST without conversion. The README and legacy and stdin tests distinguish blank input from null. Both guards work. Extracting a helper for two checks fixes no demonstrated defect."
+    },
+    {
+      "id": 6,
+      "verdict": "disproved",
+      "title": "AST type assertions",
+      "evidence": "tests/test_json_parser.py:179-183 uses unittest assertions that remain active under -O and bare assertions for narrowing. With MYPYPATH=src and mypy --check-untyped-defs the original test file has two unrelated errors at lines 12 and 74. Omitting both bare assertions in memory added three union attribute errors. Omitting only the array assertion added two Value attribute errors. The nested model_dump comparison also checks serialization."
+    }
+  ],
+  "additional_leads": [
+    {
+      "id": "10wh",
+      "verdict": "vetoed",
+      "title": "Outer whitespace",
+      "evidence": "The large synthetic speedup is real, but stripping both ends before loads changes public LexerError diagnostics. For an opening quote, x and a literal newline, lexer.py reports Unescaped control character in string. Stripping produces Unterminated string. The incomplete keyword 'tru ' also loses the space in its diagnostic. Keep Lexer.next_token whitespace tokens and iterable support intact."
+    },
+    {
+      "id": "ci",
+      "verdict": "disproved",
+      "title": "Poetry startup",
+      "evidence": "The five A/B ratios from ci-wins.md have median 1.4764x, below 1.5x even for the proxy. A no-op and a version query on 3.12 do not measure unittest discovery and mypy src on the 3.11 and 3.14 matrix. The jobs cover distinct versions. Action tags match actions.lock and no cache benefit was measured. Leave both workflow and lock alone."
+    }
+  ],
+  "including_leads": {
+    "survived": 1,
+    "disproved": 3,
+    "vetoed": 4
+  },
+  "workflow_actions_lock_needed": false,
+  "whitespace_median_speedup_by_padding_chars": {
+    "0": 0.9965,
+    "8": 1.1716,
+    "524288": 119.934
+  }
+}
