@@ -90,3 +90,22 @@ class CliTests(unittest.TestCase):
                 self.assertIn("value='海'".encode(), result.stdout)
                 self.assertEqual(result.stderr.count(b"json-parser:"), 1)
                 self.assertNotIn(b"Traceback", result.stderr)
+
+    def test_repl_escapes_unencodable_output(self):
+        cases = (
+            ("ascii:strict", rb"value='\xe9\u6d77'"),
+            ("latin-1:strict", b"value='\xe9\\u6d77'"),
+            ("utf-8:strict", "value='é海'".encode()),
+        )
+        for encoding, expected in cases:
+            with self.subTest(encoding=encoding):
+                result = run_cli(
+                    input_data=b'"\\u00e9\\u6d77"\n1\n',
+                    env={"PYTHONIOENCODING": encoding},
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(
+                    result.stdout.splitlines(),
+                    [b"user> " + expected, b"user> value=1", b"user> "],
+                )
+                self.assertEqual(result.stderr, b"")

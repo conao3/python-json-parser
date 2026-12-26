@@ -29,7 +29,11 @@ def _repl() -> int:
             print(f"json-parser: {exc}", file=sys.stderr)
             continue
         if result is not None:
-            print(result)
+            try:
+                print(result)
+            except UnicodeEncodeError:
+                encoding = sys.stdout.encoding
+                print(result.encode(encoding, "backslashreplace").decode(encoding))
 
 
 def main(argv: Sequence[str] | None = None) -> int:
