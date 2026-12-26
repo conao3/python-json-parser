@@ -1,0 +1,89 @@
+json_parser.__all__ = ["loads"] (from json_parser.rep)
+json-parser and python -m json_parser -> json_parser.__main__.main([FILE | -])
+
+[src/json_parser/__main__.py]
+def main(argv: Sequence[str] | None=None) -> int
+
+[src/json_parser/lexer.py]
+class Lexer:
+    def __init__(self, chars: Iterable[str])
+    def consume(self) -> str
+    def parse_string(self) -> types.TokenString
+    def parse_number(self) -> types.TokenInteger | types.TokenFloat
+    def next_token(self) -> types.Token | None
+    def tokenize(self) -> list[types.Token]
+
+[src/json_parser/parser.py]
+T = TypeVar('T', bound=types.Token)
+class Parser:
+    def __init__(self, tokens: Iterable[types.Token])
+    def consume(self) -> types.Token
+    def expect(self, token: type[T]) -> T
+    def parse_object(self) -> types.ValueObject
+    def parse_array(self) -> types.ValueArray
+    def parse(self) -> types.Value | None
+    def parse_document(self) -> types.Value | None
+
+[src/json_parser/rep.py]
+JsonValue: TypeAlias = 'None | bool | int | float | str | list[JsonValue] | dict[str, JsonValue]'
+def read(arg: str) -> types.Value | None
+def loads(arg: str) -> JsonValue
+def eval(arg: types.Value | None) -> types.Value | None
+def print(arg: types.Value | None) -> str | None
+def rep(arg: str) -> str | None
+
+[src/json_parser/subr.py]
+T = TypeVar('T')
+def trap(fn: Callable[[], T]) -> tuple[T, None] | tuple[None, Exception]
+def takewhile_inclusive(pred: Callable[[T], bool], peekable: more_itertools.peekable[T]) -> Iterable[T]
+
+[src/json_parser/types.py]
+class JsonParserError(Exception):
+class LexerError(JsonParserError):
+class ParserError(JsonParserError):
+class Token(pydantic.BaseModel):
+class TokenString(Token):
+    value: str
+class TokenInteger(Token):
+    value: int
+class TokenFloat(Token):
+    value: float
+class TokenTrue(Token):
+class TokenFalse(Token):
+class TokenNull(Token):
+class TokenLeftBrace(Token):
+class TokenRightBrace(Token):
+class TokenLeftBracket(Token):
+class TokenRightBracket(Token):
+class TokenComma(Token):
+class TokenColon(Token):
+class TokenWhiteSpace(Token):
+class Value(pydantic.BaseModel):
+class ValueObject(Value):
+    value: dict[str, pydantic.SerializeAsAny[Value]]
+class ValueArray(Value):
+    value: list[pydantic.SerializeAsAny[Value]]
+class ValueString(Value):
+    value: str
+class ValueInteger(Value):
+    value: int
+class ValueFloat(Value):
+    value: float
+class ValueTrue(Value):
+class ValueFalse(Value):
+class ValueNull(Value):
+class Const(pydantic.BaseModel):
+    TokenTrue: TokenTrue
+    TokenFalse: TokenFalse
+    TokenNull: TokenNull
+    TokenLeftBrace: TokenLeftBrace
+    TokenRightBrace: TokenRightBrace
+    TokenLeftBracket: TokenLeftBracket
+    TokenRightBracket: TokenRightBracket
+    TokenComma: TokenComma
+    TokenColon: TokenColon
+    TokenWhiteSpace: TokenWhiteSpace
+    ValueTrue: ValueTrue
+    ValueFalse: ValueFalse
+    ValueNull: ValueNull
+const = Const(TokenTrue=TokenTrue(), TokenFalse=TokenFalse(), TokenNull=TokenNull(), TokenLeftBrace=TokenLeftBrace(), TokenRightBrace=TokenRightBrace(), TokenLeftBracket=TokenLeftBracket(), TokenRightBracket=TokenRightBracket(), TokenComma=TokenComma(), TokenColon=TokenColon(), TokenWhiteSpace=TokenWhiteSpace(), ValueTrue=ValueTrue(), ValueFalse=ValueFalse(), ValueNull=ValueNull())

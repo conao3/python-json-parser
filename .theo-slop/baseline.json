@@ -1,0 +1,60 @@
+{
+  "base": "ad560ab767d30f9467782beb2d70e0cf1f85b0bd",
+  "environment": "Codex Cloud Linux CPython 3.12.14 with poetry.lock package versions",
+  "command": "PYTHONPATH=src python -m unittest discover -s tests -v",
+  "runs": [
+    {
+      "wall_ns": 6736929344,
+      "exit_code": 0,
+      "passed": 28
+    },
+    {
+      "wall_ns": 5162141153,
+      "exit_code": 0,
+      "passed": 28
+    },
+    {
+      "wall_ns": 4470687285,
+      "exit_code": 0,
+      "passed": 28
+    },
+    {
+      "wall_ns": 5559034531,
+      "exit_code": 0,
+      "passed": 28
+    },
+    {
+      "wall_ns": 5607425697,
+      "exit_code": 0,
+      "passed": 28
+    },
+    {
+      "wall_ns": 5720706589,
+      "exit_code": 0,
+      "passed": 28
+    },
+    {
+      "wall_ns": 5178080437,
+      "exit_code": 0,
+      "passed": 28
+    },
+    {
+      "wall_ns": 7171467400,
+      "exit_code": 0,
+      "passed": 28
+    },
+    {
+      "wall_ns": 5886772877,
+      "exit_code": 0,
+      "passed": 28
+    },
+    {
+      "wall_ns": 5371683581,
+      "exit_code": 0,
+      "passed": 28
+    }
+  ],
+  "median_wall_ns": 5583230114.0,
+  "mean_wall_ns": 5686492889.4,
+  "observed_flakes": 0
+}
